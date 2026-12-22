@@ -1,53 +1,71 @@
-#' Generate spatial blocks based on the estimated block size
+#' Assign spatial folds without changing point order
 #'
-#' @param occs A data.frame of species occurrence points containing two columns, in the order of "long" and "lat"
-#' @param bg.list A list of background datasets, each dataset in data.frame format. The occurrence and background datasets must have matching column names
-#' @param envs RasterStack of environmental variables
-#' @param k Integer. The number of spatial folds to generate
-#' @param block.size A list of block sizes output from the "block_size" function
-#' @returns A list with two slots: one for occurrence partitions, another for background partitions
-#' @examples
-#' folds <- fold_maker(occs = occs, bg.list = list(bg1, bg2, bg3), envs = envs, k = 4, block.size = block.size)
-#'
-#' occs.folds <- folds[[1]]
-#' bg.folds <- folds[[2]]
-
-fold_maker <- function(occs, bg.list, envs, k, block.size) {
-  require(dplyr)
-  require(raster)
-  require(sf)
-  require(blockCV)
-
-  occ.fold.out <- list()
-  bg.fold.out <- list()
-
-  fold.maker <- for (i in 1:length(bg.list)) {
-
-    # bind occ & bg ::: both datasets should have matching column names
-    occs_bg <- rbind(occs, bg.list[[i]])
-    occs_bg$occ <- c(rep(1, nrow(occs)), rep(0, nrow(bg.list[[i]])))
-
-    occs_bg_env <- raster::extract(envs, occs_bg[, c(1,2)]) %>% as.data.frame()
-    occs_bg_env <- cbind(occs_bg_env, occs_bg) %>% na.omit()
-
-    pts_cols <- occs_bg_env[, c('long', 'lat', 'occ')]
-    pts_sf <- sf::st_as_sf(pts_cols, coords = c('long', 'lat'), crs = 4326)
-
-    spat_folds <- blockCV::cv_spatial(x = pts_sf, column = 'occ', r = envs, k = k, hexagon = T, flat_top = F,
-                                      size = block.size[[i]], selection = 'random', iteration = 100, seed = 333,
-                                      progress = T, plot = F)
-
-    folds_ids <- as.data.frame(spat_folds$folds_ids)
-    colnames(folds_ids) = 'fold_id'
-
-    folds <- cbind(pts_cols, folds_ids)
-
-    occ_folds <- folds %>% dplyr::filter(occ == 1)
-    bg_folds <- folds %>% dplyr::filter(occ == 0)
-
-    occ.fold.out[[i]] <- occ_folds
-    bg.fold.out[[i]] <- bg_folds
-
+#' @param occs A common occurrence table or one per species.
+#' @param bg.list Background tables. A single data frame can be shared across species.
+#' @param envs Populated SpatRaster with the CRS of the point tables.
+#' @param k Number of spatial folds.
+#' @param block.size One block width in metres or one per pair of tables.
+#' @param seed Random seed passed to blockCV.
+#' @param iteration Number of fold-balancing attempts.
+#' @return A list with occs.folds and bg.folds as its first two entries, followed
+#'   by user.grp. Pass the whole result or its user.grp entry to [test_multibg()]
+#'   or [test_multisp()] with partitions set to user.
+#' @export
+fold_maker <- function(occs, bg.list, envs, k, block.size, seed = 333L, iteration = 100L) {
+  .ew_env(envs, "envs")
+  target <- .ew_crs(envs)
+  .ew_check(terra::is.lonlat(envs) || target$units_gdal %in% c("metre", "meter", "m"),
+            "Use a geographic CRS or a projected CRS measured in metres.")
+  k <- .ew_count(k, "k", 2L)
+  iteration <- .ew_count(iteration, "iteration")
+  seed <- .ew_count(seed, "seed", 0L)
+  .ew_check(requireNamespace("blockCV", quietly = TRUE), "Install blockCV to construct spatial folds.")
+  o <- .ew_list(occs, "occs")
+  b <- .ew_list(bg.list, "bg.list")
+  n <- max(length(o), length(b))
+  sizes <- unlist(block.size, use.names = FALSE)
+  .ew_check(length(o) %in% c(1L, n) && length(b) %in% c(1L, n) &&
+              length(sizes) %in% c(1L, n), "Supply a single table or size, or one per job.")
+  labels <- if (length(o) == n && !is.null(names(o))) names(o) else names(b)
+  if (length(labels) != n) labels <- NULL
+  prepare <- function(d, i) {
+    xy <- .ew_coords(d)
+    z <- terra::extract(envs, xy, ID = FALSE)
+    .ew_check(all(stats::complete.cases(z)),
+              "Points intersect missing predictors. Run na_cleaner before building folds.")
+    xy
   }
-  return(list(occ.fold.out, bg.fold.out))
+  o <- .ew_each(o, "occurrences", prepare)
+  b <- .ew_each(b, "background", prepare)
+  jobs <- as.list(seq_len(n))
+  names(jobs) <- labels
+  runs <- .ew_each(jobs, "folds", function(dummy, i) {
+    occ <- o[[if (length(o) == 1L) 1L else i]]
+    bg <- b[[if (length(b) == 1L) 1L else i]]
+    width <- sizes[if (length(sizes) == 1L) 1L else i]
+    .ew_positive(width, "block.size")
+    .ew_check(identical(names(occ), names(bg)), "Occurrence and background coordinate columns must match.")
+    .ew_check(nrow(occ) >= k, "Fewer occurrences than folds. Reduce k.")
+    .ew_check(!anyDuplicated(terra::cellFromXY(envs, as.matrix(occ))),
+              "Repeated occurrence cells. Use occs_thinner before assigning spatial folds.")
+    xy <- rbind(occ, bg)
+    names(xy) <- c("x", "y")
+    xy$occ <- as.integer(seq_len(nrow(xy)) <= nrow(occ))
+    pts <- sf::st_as_sf(xy, coords = c("x", "y"), crs = target)
+    fit <- blockCV::cv_spatial(x = pts, column = "occ", r = envs, k = k, size = width,
+                               selection = "random", iteration = iteration, seed = seed,
+                               hexagon = TRUE, flat_top = FALSE, biomod2 = FALSE,
+                               progress = FALSE, plot = FALSE, report = FALSE)
+    ids <- as.integer(fit$folds_ids)
+    .ew_check(length(ids) == nrow(xy) && !anyNA(ids) &&
+                setequal(ids[xy$occ == 1L], seq_len(k)),
+              "At least one fold lacks occurrences or some points were unassigned. Adjust k or block.size.")
+    g <- .ew_groups(list(occs.grp = ids[xy$occ == 1L], bg.grp = ids[xy$occ == 0L]),
+                    nrow(occ), nrow(bg))
+    list(occ = data.frame(occ, occ = 1L, fold_id = g$occs.grp, check.names = FALSE),
+         bg = data.frame(bg, occ = 0L, fold_id = g$bg.grp, check.names = FALSE), groups = g)
+  })
+  structure(list(occs.folds = lapply(runs, `[[`, "occ"),
+                 bg.folds = lapply(runs, `[[`, "bg"),
+                 user.grp = lapply(runs, `[[`, "groups")), class = c("enm_folds", "list"))
 }

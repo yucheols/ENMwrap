@@ -2,23 +2,32 @@
 % Please edit documentation in R/calc_ranges.R
 \name{calc_ranges}
 \alias{calc_ranges}
-\title{Calculate the range size of suitable habitats from binary presence/absence maps}
+\title{Measure the area of predicted presence in square kilometres}
 \usage{
-calc_ranges(bin.stack, bin.labs, digits)
+calc_ranges(
+  bin.stack,
+  bin.labs = names(bin.stack),
+  digits = 0L,
+  method = "median",
+  numeric.only = FALSE
+)
 }
 \arguments{
-\item{bin.stack}{RasterStack object containing presence/absence maps converted from continuous ENM predictions}
+\item{bin.stack}{A binary SpatRaster from \code{\link[=bin_maker]{bin_maker()}}.}
 
-\item{bin.labs}{Vector of layer names corresponding to the presence/absence layers}
+\item{bin.labs}{Names for the output values.}
 
-\item{digits}{Integer value used to round the results of range calculation}
+\item{digits}{Number of decimal places.}
+
+\item{method}{Use median for the historical number of occupied cells
+times their median area. Use sum for the sum of individual cell areas.}
+
+\item{numeric.only}{Return numeric square kilometres instead of formatted strings.}
 }
 \value{
-A list where each slot contains the calculated range value for each presence/absence map
+List of labelled strings, or a named numeric vector. An empty
+presence map has area zero. All-NA maps return NA.
 }
 \description{
-Calculate the range size of suitable habitats from binary presence/absence maps
-}
-\examples{
-get_ranges <- calc_ranges(bin.stack = bin, bin.labs = names(bin), digits = 0)
+Measure the area of predicted presence in square kilometres
 }

@@ -2,23 +2,19 @@
 % Please edit documentation in R/unit_check.R
 \name{unit_check}
 \alias{unit_check}
-\title{Check the units of calibration and projection data, using the maximum value of extracted raster cell values}
+\title{Compare sampled environmental maxima by predictor name}
 \usage{
 unit_check(ref.env, proj.env, n)
 }
 \arguments{
-\item{ref.env}{RasterStack object of calibration data}
+\item{ref.env, proj.env}{Calibration and projection SpatRasters in a common CRS.}
 
-\item{proj.env}{RasterStack object of projection data}
-
-\item{n}{Numeric. The number of points to use to sample the input raster cells. This argument uses the "randomPoints" function of the dismo package}
+\item{n}{Number of reference cells to sample without replacement.}
 }
 \value{
-A data.frame object containing the maximum extracted cell values for calibration and projection data, respectively
+Data frame with ref.max, proj.max and var.name. Both maxima use
+the same complete sampled locations. They are a diagnostic, not a unit conversion.
 }
 \description{
-Check the units of calibration and projection data, using the maximum value of extracted raster cell values
-}
-\examples{
-a <- unitCheck(ref.env = ref.stack, proj.env = proj.stack, n = 10000)
+Compare sampled environmental maxima by predictor name
 }

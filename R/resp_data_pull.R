@@ -1,25 +1,28 @@
-#' Extract MaxEnt response curve data for further plot customization
+#' Extract partial responses from a fitted MaxEnt model
 #'
-#' @param sp.name Character. The name of the taxon being used in niche modeling
-#' @param model A fitted ENM of the class MaxEnt. Can be extracted by accessing the "models" slot output from "test_multibg" or "test_multisp"
-#' @param names.var Character. Names of environmental variables used to generate the MaxEnt model
-#' @returns A data.frame containing the response data that can be used to further customize the response curve plots
-#' @examples
-#' resp.data <- respDataPull(sp.name = 'Karsenia koreana', model = mx_model, var = c('bio1', 'bio12', 'slope'))
-
-
-resp_data_pull <- function(sp.name, model, names.var) {
-  require(dplyr)
-
-  resp.data <- list()
-
-  for (i in 1:length(names.var)) {
-    resp <- as.data.frame(predicts::partialResponse(model = model, var = names.var[[i]]))
-    colnames(resp) = c('x','y')
-    resp$var = names.var[[i]]
-    resp.data[[i]] <- resp
-    resp.data.out <- dplyr::bind_rows(resp.data)
-    resp.data.out$Species = sp.name
-  }
-  return(resp.data.out)
+#' @param sp.name Species label.
+#' @param model Single fitted MaxEnt model from the models element of a tuning result.
+#' @param names.var Predictor names, in the desired panel order.
+#' @param nsteps Resolution passed to predicts partialResponse.
+#' @return Data frame with x, y, var and Species for [plot_response()].
+#' @export
+resp_data_pull <- function(sp.name, model, names.var, nsteps = 25L) {
+  .ew_names(sp.name, 1L, "sp.name")
+  .ew_check(inherits(model, "MaxEnt_model"), "Supply one fitted predicts MaxEnt_model, e.g. fit$models[[1]].")
+  .ew_names(names.var, length(names.var), "names.var")
+  .ew_check(length(names.var) > 0L, "Select at least one variable.")
+  nsteps <- .ew_count(nsteps, "nsteps", 3L)
+  data <- rbind(methods::slot(model, "presence"), methods::slot(model, "absence"))
+  missing <- setdiff(names.var, names(data))
+  .ew_check(!length(missing), "Unknown predictor(s) ", paste(missing, collapse = ", "), ".")
+  constant <- vapply(data[names.var], function(x) length(unique(x)) < 2L, logical(1))
+  .ew_check(!any(constant), "No response range for ", paste(names.var[constant], collapse = ", "), ".")
+  .ew_java()
+  curves <- .ew_context(sp.name, predicts::partialResponse(model, data = data, var = names.var,
+                                                         nsteps = nsteps, plot = FALSE))
+  parts <- lapply(names.var, function(v) {
+    d <- curves[[v]]
+    data.frame(x = d[[1L]], y = d[[2L]], var = v, Species = sp.name)
+  })
+  do.call(rbind, parts)
 }

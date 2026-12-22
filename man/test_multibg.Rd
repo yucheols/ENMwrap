@@ -2,7 +2,7 @@
 % Please edit documentation in R/test_multibg.R
 \name{test_multibg}
 \alias{test_multibg}
-\title{MaxEnt model tuning with multiple background datasets}
+\title{Tune MaxEnt against multiple background samples}
 \usage{
 test_multibg(
   taxon.name,
@@ -13,35 +13,55 @@ test_multibg(
   partitions,
   partition.settings = NULL,
   user.grp = NULL,
-  type
+  type,
+  strategy = "full",
+  numCores = 1L,
+  occs.testing = NULL,
+  quiet = FALSE
 )
 }
 \arguments{
-\item{taxon.name}{Character. The name of the taxon being used in niche modeling}
+\item{taxon.name}{Focal species name.}
 
-\item{occs}{Data frame of species occurrence points with two columns, in the order of "long" and "lat"}
+\item{occs}{A two-column coordinate table or one element of \code{\link[=occs_thinner]{occs_thinner()}}.}
 
-\item{envs}{RasterStack of environmental data}
+\item{envs}{Populated SpatRaster with two or more uniquely named predictors.}
 
-\item{bg.list}{A list of background points to test within the modeling tuning workflow. Each background set should be in a two-column data.frame format with column names matching the occurrence dataset}
+\item{bg.list}{Non-empty list of background tables in the same CRS, with
+matching coordinate names. Use list names to identify background jobs.}
 
-\item{tune.args}{A named list containing feature class settings ("fc") and regularization values ("rm"). Use ?ENMevaluate for details}
+\item{tune.args}{Named list with distinct feature classes \code{fc} in LQHPT order
+and positive regularization multipliers \code{rm}.}
 
-\item{partitions}{Character. The name of data partitioning strategy to use for model evaluations. Can select from: "randomkfold", "block", "checkerboard", "testing", and "user"}
+\item{partitions}{One of randomkfold, block, checkerboard, jackknife, user or testing.}
 
-\item{partition.settings}{A named list used to specify settings for the selected partitioning scheme}
+\item{partition.settings}{Optional list for ENMeval, for example \code{list(kfolds = 5)}.}
 
-\item{user.grp}{A named list designating user-specified cross-validation folds. Only required when "partition.settings" is set to "user"}
+\item{user.grp}{For user folds, the output of \code{\link[=fold_maker]{fold_maker()}} or a list of
+pairs of \code{occs.grp} and \code{bg.grp} vectors in the exact input row order.}
 
-\item{type}{Character. Select a method for selecting the optimal parameter combinations. If "type1" is used, the optimal model is selected based on the minimum 10 percent omission rate as a primary criterion, minimum AUCDIFF value as a secondary criterion, and maximum validation AUC as a tertiary criterion.
-If "type2" is used, the primary, secondary, and tertiary criteria for model selection would be delta.AICc smaller than 2, minimum 10 percent omission rate, and maximum validation AUC, respectively}
+\item{type}{For type1 minimize 10 percent omission, minimize AUC difference
+and maximize validation AUC. For type2 require delta AICc at most two,
+minimize 10 percent omission and maximize validation AUC. Exact ties use
+the first ENMeval result row with a warning.}
+
+\item{strategy}{Choose full for standard ENMeval, selected to defer the
+output map until selection, or points for table-based type1 evaluation.
+The last two require continuous predictors. Points uses background-based
+AICc, identifies those columns with a .bg suffix and excludes checkerboard.}
+
+\item{numCores}{Positive integer worker cap for each ENMeval fit.}
+
+\item{occs.testing}{Held-out records for testing, with one data frame for
+the focal species or one per species in list order.}
+
+\item{quiet}{Logical. Suppress wrapper progress and request quiet evaluation.}
 }
 \value{
-A named list with slots for model metrics of selected models, model objects, model predictions, and variable importance
+A list with metrics, named models, a multilayer SpatRaster named
+preds and named variable contributions in contrib. Species runs also
+return taxon.list. Jobs are matched by input position.
 }
 \description{
-MaxEnt model tuning with multiple background datasets
-}
-\examples{
-test_bg <- test_multibg(taxon.name = 'Karsenia koreana', occs = occs, envs = envs, bg.list(bg1, bg2, bg3), tune.args = tune.args, partitions = 'randomkfold', partition.settings = list(kfolds = 10), type = 'type1')
+Tune MaxEnt against multiple background samples
 }

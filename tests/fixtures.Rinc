@@ -1,0 +1,31 @@
+library(ENMwrap)
+expect_error <- function(expr, fragment) {
+  result <- tryCatch({force(expr); NULL}, error = conditionMessage)
+  if (is.null(result) || !grepl(fragment, result, fixed = TRUE))
+    stop("Expected error containing '", fragment, "'. Received ", if (is.null(result)) "success" else result)
+}
+near <- function(a, b, tolerance = 1e-7) {
+  stopifnot(isTRUE(all.equal(a, b, tolerance = tolerance, check.attributes = FALSE)))
+}
+fixture <- function(geographic = FALSE) {
+  set.seed(232)
+  r <- if (geographic) {
+    terra::rast(nrows = 40, ncols = 60, nlyrs = 2, xmin = 126, xmax = 129,
+                ymin = 34, ymax = 37, crs = "EPSG:4326")
+  } else {
+    terra::rast(nrows = 40, ncols = 60, nlyrs = 2, xmin = 300000, xmax = 600000,
+                ymin = 100000, ymax = 400000, crs = "EPSG:3857")
+  }
+  coords <- as.data.frame(terra::xyFromCell(r, seq_len(terra::ncell(r))))
+  names(coords) <- c("long", "lat")
+  a <- sin(coords$long / diff(range(coords$long)) * 19) + runif(nrow(coords))
+  b <- cos(coords$lat / diff(range(coords$lat)) * 9) + runif(nrow(coords))
+  b[1] <- NA_real_
+  terra::values(r) <- cbind(a,b)
+  names(r) <- c("bio1","bio2")
+  ids <- sample(2:nrow(coords), 180L)
+  raw <- data.frame(species = rep(c("Taxon A", "Taxon B"), each = 90L), coords[ids, ])
+  raw <- rbind(raw, raw[1, ], data.frame(species = "Taxon A", long = NA, lat = 35),
+               data.frame(species = "Taxon B", coords[1, ]))
+  list(r = r, raw = raw, coords = coords)
+}

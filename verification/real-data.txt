@@ -1,0 +1,11 @@
+Real-data geometry, occurrence cells, paired backgrounds and spatial fold alignment passed.
+Dataset index, all four help aliases, prebuilt vignette and no-Java load passed.
+All 225 occurrence cells and folds and 2,000 background cells match the independent benchmark manifests.
+All four bands also match the original 2010 grids at every cell.
+Exact settings and 26 numeric entries for bg 
+bg exact predictions at 12844 cells.
+Exact settings and 26 numeric entries for sp 
+sp exact predictions at 12844 cells.
+multi2single exact predictions at 19550 cells.
+single2multi exact predictions at 15312 cells.
+Benchmark replay passed in the isolated library.

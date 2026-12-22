@@ -3,3 +3,6 @@
 .RData
 .Ruserdata
 
+*.Rcheck/
+*.tar.gz
+.renm-library/

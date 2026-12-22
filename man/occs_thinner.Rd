@@ -2,27 +2,32 @@
 % Please edit documentation in R/occs_thinner.R
 \name{occs_thinner}
 \alias{occs_thinner}
-\title{Spatial thinning of (multiple) species occurrence datasets, using the SDMtune package (Vignali et al. 2020)}
+\title{Retain one randomly chosen complete occurrence per grid cell}
 \usage{
-occs_thinner(occs_list, envs, long, lat, spp_list)
+occs_thinner(
+  occs_list,
+  envs,
+  long,
+  lat,
+  spp_list = names(occs_list),
+  keep = "random"
+)
 }
 \arguments{
-\item{occs_list}{A list of data.frame objects for species occurrence points. Need to have "long" and "lat" columns}
+\item{occs_list}{Coordinate tables in species order.}
 
-\item{envs}{RasterLayer. The spatial resolution of this layer will be used as a spatial thinning distance}
+\item{envs}{A SpatRaster used for cell identity and missing-value checks.}
 
-\item{long}{Character. Name of the longitude column}
+\item{long, lat}{Names of x and y columns in the grid CRS.}
 
-\item{lat}{Character. Name of the latitude column}
+\item{spp_list}{Species names in input order. Defaults to the list names.}
 
-\item{spp_list}{A list of input species names}
+\item{keep}{Randomly select a record per cell or keep the first. Use
+set.seed before calling for reproducible random sampling.}
 }
 \value{
-A list of dataframes containing the thinned occurrence points for each input species
+Named list with species, x and y columns, accepted by \code{\link[=test_multisp]{test_multisp()}}.
 }
 \description{
-Spatial thinning of (multiple) species occurrence datasets, using the SDMtune package (Vignali et al. 2020)
-}
-\examples{
-thin_occs <- occs_thinner(occs_list = occs_list, envs = envs, long = 'long', lat = 'lat', spp_list = spp_list)
+Retain one randomly chosen complete occurrence per grid cell
 }

@@ -2,23 +2,20 @@
 % Please edit documentation in R/buff_maker.R
 \name{buff_maker}
 \alias{buff_maker}
-\title{Generate spatial buffers for input occurrence points}
+\title{Build a dissolved buffer for each set of occurrence points}
 \usage{
 buff_maker(occs_list, envs, buff_dist)
 }
 \arguments{
-\item{occs_list}{A list containing occurrence datasets. Each occurrence set needs to have two columns named "long" and "lat", and in that order}
+\item{occs_list}{One or more coordinate tables in the environmental grid CRS.}
 
-\item{envs}{RasterStack  (or RasterLayer) of input environmental data}
+\item{envs}{SpatRaster with a defined CRS.}
 
-\item{buff_dist}{A numeric value given in meters. Circular dissolved buffers will be created based on this value}
+\item{buff_dist}{Positive radius in metres.}
 }
 \value{
-A list of spatial buffers, with the order of species corresponding to the input species occurrence points
+List of sf polygons in the original grid CRS for \code{\link[=bg_sampler]{bg_sampler()}}.
 }
 \description{
-Generate spatial buffers for input occurrence points
-}
-\examples{
-get.buff <- buff_maker(occs_list = occs_list, envs = envs, buff_dist = 700000)
+Build a dissolved buffer for each set of occurrence points
 }

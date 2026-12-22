@@ -1,33 +1,24 @@
-#' Check the units of calibration and projection data, using the maximum value of extracted raster cell values
+#' Compare sampled environmental maxima by predictor name
 #'
-#' @param ref.env RasterStack object of calibration data
-#' @param proj.env RasterStack object of projection data
-#' @param n Numeric. The number of points to use to sample the input raster cells. This argument uses the "randomPoints" function of the dismo package
-#' @returns A data.frame object containing the maximum extracted cell values for calibration and projection data, respectively
-#' @examples
-#' a <- unitCheck(ref.env = ref.stack, proj.env = proj.stack, n = 10000)
-
+#' @param ref.env,proj.env Calibration and projection SpatRasters in a common CRS.
+#' @param n Number of reference cells to sample without replacement.
+#' @return Data frame with ref.max, proj.max and var.name. Both maxima use
+#'   the same complete sampled locations. They are a diagnostic, not a unit conversion.
+#' @export
 unit_check <- function(ref.env, proj.env, n) {
-  require(dplyr)
-  require(dismo)
-
-  results <- list()
-
-  name.ref.env <- sort(names(ref.env))
-  name.proj.env <- sort(names(proj.env))
-
-  pts <- randomPoints(mask = ref.env[[1]], n = n) %>% as.data.frame()
-
-  check <- for (i in 1:length(name.ref.env)) {
-    ref.ex <- raster::extract(ref.env, pts) %>% na.omit() %>% as.data.frame()
-    proj.ex <- raster::extract(proj.env, pts) %>% na.omit() %>% as.data.frame()
-
-    ref.max <- max(ref.ex[[name.ref.env[[i]]]])
-    proj.max <- max(proj.ex[[name.proj.env[[i]]]])
-
-    results[[i]] <- data.frame(ref.max, proj.max)
-  }
-  results <- dplyr::bind_rows(results)
-  results$var.name = name.ref.env
-  return(results)
+  .ew_env(ref.env, "ref.env")
+  .ew_env(proj.env, "proj.env")
+  n <- .ew_count(n, "n")
+  .ew_check(.ew_crs(ref.env) == .ew_crs(proj.env), "Both grids must use the same CRS for coordinate sampling.")
+  .ew_check(setequal(names(ref.env), names(proj.env)), "Predictor names must match between the two grids.")
+  .ew_check(!any(terra::is.factor(ref.env)) && !any(terra::is.factor(proj.env)),
+            "Maxima require numeric predictor layers.")
+  vars <- sort(names(ref.env))
+  cells <- .ew_draw(.ew_mask(ref.env), n)
+  a <- terra::extract(ref.env, cells)[vars]
+  b <- terra::extract(proj.env, terra::xyFromCell(ref.env, cells))[vars]
+  complete <- stats::complete.cases(a, b)
+  .ew_check(any(complete), "No sampled points overlap complete projection data. Check extent and CRS.")
+  col_max <- function(d) vapply(d[complete, , drop = FALSE], max, numeric(1L))
+  data.frame(ref.max = col_max(a), proj.max = col_max(b), var.name = vars, row.names = NULL)
 }

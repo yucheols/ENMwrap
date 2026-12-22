@@ -2,26 +2,22 @@
 % Please edit documentation in R/calc_pred_diff.R
 \name{calc_pred_diff}
 \alias{calc_pred_diff}
-\title{Calculate the difference between ENM predictions}
+\title{Compare two continuous suitability maps}
 \usage{
-calc_pred_diff(layer.a, layer.b, method, verbose = F)
+calc_pred_diff(layer.a, layer.b, method, verbose = FALSE)
 }
 \arguments{
-\item{layer.a}{RasterLayer of first prediction map}
+\item{layer.a, layer.b}{Aligned single-layer SpatRasters.}
 
-\item{layer.b}{RasterLayer of second prediction map}
+\item{method}{Dubos gives absolute change in total suitability relative
+to layer.a. Schoener gives 100 times one minus Schoener's D, using
+normalized predictions over cells with data in both maps.}
 
-\item{verbose}{print out messages when method = 'Schoener' is used.}
-
-\item{type}{The specific method of calculating prediction differences. If method = 'Dubos', conduct calculation based on the equation provided in Dubos et al. (2023).
-If method = 'Schoener', use the ENMTools package to first calculate the Schoener's D metric, and then use the equation (1 - D) * 100 to calculate the difference between predictions}
+\item{verbose}{Report the result.}
 }
 \value{
-A percent value of difference between the two input RasterLayers
+Numeric percent difference.
 }
 \description{
-Calculate the difference between ENM predictions
-}
-\examples{
-diff <- calc_pred_diff(layer.a = pred.a, layer.b = pred.b, method = 'Dubos')
+Compare two continuous suitability maps
 }

@@ -2,26 +2,26 @@
 % Please edit documentation in R/model_predictr.R
 \name{model_predictr}
 \alias{model_predictr}
-\title{Predict ecological niche models to multiple datasets}
+\title{Project one MaxEnt model across scenarios or multiple models on a single grid}
 \usage{
-model_predictr(model, preds.list, pred.names, method)
+model_predictr(model, preds.list, pred.names, method, files = NULL)
 }
 \arguments{
-\item{model}{A fitted ENM of the class MaxEnt. Can be extracted by accessing the "models" slot output from "test_multibg" or "test_multisp". If "method = multi2single", this object will be of the class "list"}
+\item{model}{A fitted predicts MaxEnt model or a list from \code{\link[=test_multisp]{test_multisp()}}
+or \code{\link[=test_multibg]{test_multibg()}}.}
 
-\item{preds.list}{A list containing RasterStack objects of projection datasets. If "method = multi2single", input RasterStack object}
+\item{preds.list}{For single2multi, a list of compatible scenario SpatRasters.
+For multi2single, a single populated SpatRaster.}
 
-\item{pred.names}{A vector of names corresponding to each dataset in "preds.list". Can be the name of a particular time period (e.g. LGM) or climate change scenario (e.g. SSP26)}
+\item{pred.names}{One unique label per output map.}
 
-\item{method}{Specify the type of model prediction. If "single2multi", conduct model predictions to multiple past/future environment from a single model. If "multi2single", make predictions to a single past/future dataset from multiple current models}
+\item{method}{Either single2multi or multi2single.}
+
+\item{files}{Optional vector of new output file paths, one per map.}
 }
 \value{
-RasterStack of ENM predictions
+A multilayer SpatRaster containing the projected maps.
 }
 \description{
-Predict ecological niche models to multiple datasets
-}
-\examples{
-pred.singe2multi <- model_predictr(model = mx_model, preds.list = list(lgm, mh, current), preds.names = c('LGM', 'Mid-Holocene', 'Current'), method = 'single2multi')
-pred.multi2single <- model_predictr(model = mx_models_multi, preds.list = future.envs, preds.names = 'SSP585', method = 'multi2single')
+Project one MaxEnt model across scenarios or multiple models on a single grid
 }
