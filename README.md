@@ -1,6 +1,6 @@
 # ENMwrap
 
-Development version 0.1.0.9002 of [Yucheol Shin's ENMwrap](https://github.com/yucheols/ENMwrap). The package prepares occurrence and background data, tunes MaxEnt models with ENMeval, and projects, compares and plots the selected models. All 21 public function names are retained. Grid inputs and outputs are `terra::SpatRaster` objects.
+Development version 0.1.0.9002 of [ENMwrap](https://github.com/yucheols/ENMwrap). The package prepares occurrence and background data, tunes MaxEnt models with ENMeval, and projects, compares and plots the selected models. All 21 public function names are retained. Grid inputs and outputs are `terra::SpatRaster` objects.
 
 ## Try the bundled data
 
