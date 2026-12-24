@@ -1,36 +1,27 @@
-#' Plot MaxEnt response curves
+#' Plot partial responses from MaxEnt models
 #'
-#' @param resp.data A data.frame object output from "resp_data_pull" function
-#' @param ncol The number of columns to use for ggplot2 facetting. Default is NULL
-#' @param nrow The number of rows to use for ggplot2 facetting. Default is NULL
-#' @param color Color palette to use for response curves
-#' @param linewidth Line width for response curves. Default is 1.2
-#' @param alpha Transparency. Default is 0.4
-#'
-#' @returns An object of the class ggplot (a ggplot2-style facetted plot of the MaxEnt response curves). The plot can be further customized by appending the ggplot2 "theme()" function to the plot object output from "plot_response"
-#' @examples
-#' # Basic plotting
-#' resp.plot <- plot_response(resp.data = resp.data, ncol = 2, nrow = 3, color = 'cornflowerblue', linewidth = 1.2, alpha = 0.4)
-#'
-#' # Further customization
-#' resp.plot <- plot_response(resp.data = resp.data, ncol = 2, nrow = 3, color = 'cornflowerblue', linewidth = 1.2, alpha = 0.4) +
-#'   theme(axis.title = element_text(size = 14, face = 'bold'),
-#'         axis.title.x = element_text(margin = margin(t = 20)),
-#'         axis.title.y = element_text(margin = margin(r = 20)),
-#'         axis.text = element_text(size = 12),
-#'         strip.text = element_text(size = 12),
-#'         legend.title = element_text(size = 14, face = 'bold'),
-#'         legend.text = element_text(size = 14, face = 'italic'),
-#'         legend.position = 'top')
+#' @param resp.data Data from [resp_data_pull()].
+#' @param ncol,nrow Optional facet dimensions.
+#' @param color,linewidth,alpha Line colour, width and opacity.
+#' @return A ggplot object, with separate panels for multiple species.
+#' @export
+plot_response <- function(resp.data, ncol = NULL, nrow = NULL, color = "cornflowerblue",
+                          linewidth = 1.2, alpha = 0.4) {
+  # Check the curve columns returned by resp_data_pull() and the line settings
+  # before building the plot.
+  .ew_check(is.data.frame(resp.data) && nrow(resp.data) > 0 &&
+              all(c("x", "y", "var") %in% names(resp.data)), "Supply response data with x, y and var columns.")
+  .ew_positive(linewidth, "linewidth")
+  .ew_check(is.numeric(alpha) && length(alpha) == 1L && is.finite(alpha) && alpha >= 0 && alpha <= 1,
+            "alpha must be between zero and one.")
 
-plot_response <- function(resp.data, ncol = NULL, nrow = NULL, color = 'cornflowerblue', linewidth = 1.2, alpha = 0.4) {
-  require(ggplot2)
-
-  resp.data.out <- ggplot(data = resp.data, aes(x = x, y = y)) +
-    facet_wrap(~ var, scales = 'free', ncol = ncol, nrow = nrow) +
-    geom_line(color = color, linewidth = linewidth) +
-    xlab('Variable') + ylab('Suitability') +
-    theme_bw()
-
-  return(resp.data.out)
+  # Give each predictor its own scale. If curves from several species were
+  # combined, split the panels by species too so their lines stay separate.
+  panels <- if ("Species" %in% names(resp.data) && length(unique(resp.data$Species)) > 1L)
+    ~Species + var else ~var
+  ggplot2::ggplot(resp.data, ggplot2::aes(x = .data$x, y = .data$y, group = 1)) +
+    ggplot2::facet_wrap(panels, scales = "free", ncol = ncol, nrow = nrow) +
+    ggplot2::geom_line(colour = color, linewidth = linewidth, alpha = alpha) +
+    ggplot2::labs(x = "Variable", y = "Suitability") +
+    ggplot2::theme_bw()
 }

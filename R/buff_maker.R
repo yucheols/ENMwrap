@@ -1,28 +1,27 @@
-#' Generate spatial buffers for input occurrence points
+#' Build a dissolved buffer for each set of occurrence points
 #'
-#' @param occs_list A list containing occurrence datasets. Each occurrence set needs to have two columns named "long" and "lat", and in that order
-#' @param envs RasterStack  (or RasterLayer) of input environmental data
-#' @param buff_dist A numeric value given in meters. Circular dissolved buffers will be created based on this value
-#' @returns A list of spatial buffers, with the order of species corresponding to the input species occurrence points
-#' @examples
-#' get.buff <- buff_maker(occs_list = occs_list, envs = envs, buff_dist = 700000)
-
+#' @param occs_list One or more coordinate tables in the environmental grid CRS.
+#' @param envs SpatRaster with a defined CRS.
+#' @param buff_dist Positive radius in metres.
+#' @return List of sf polygons in the original grid CRS for [bg_sampler()].
+#' @export
 buff_maker <- function(occs_list, envs, buff_dist) {
-  require(sf, quietly = T)
+  .ew_env(envs, "envs")
+  .ew_positive(buff_dist, "buff_dist")
+  crs <- .ew_crs(envs)
 
-  output <- list()
+  # Buffer each distinct location once per set. Input coordinates already use
+  # the environmental grid's CRS.
+  .ew_each(.ew_list(occs_list, "occs_list"), "buffer", function(d, i) {
+    xy <- unique(.ew_coords(d))
+    pts <- terra::vect(as.matrix(xy), type = "points", crs = crs$wkt)
+    # On a geodetic CRS terra interprets width in metres, even for inputs
+    # originally projected in other units. Dissolve before transforming back.
+    geo <- terra::project(pts, "EPSG:4326")
+    buffers <- terra::buffer(geo, width = buff_dist, quadsegs = 30L)
+    out <- terra::aggregate(buffers, dissolve = TRUE)
 
-  for (i in 1:length(occs_list)) {
-    occs.sf <- sf::st_as_sf(occs_list[[i]], coords = c('long', 'lat'), crs = raster::crs(envs))
-    eq_area = '+proj=eck4 +lon_0=0 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs'
-    occs.sf <- sf::st_transform(occs.sf, crs = eq_area)
-
-    buff <- sf::st_buffer(occs.sf, dist = buff_dist) %>%
-      sf::st_union() %>%
-      sf::st_sf() %>%
-      sf::st_transform(crs = raster::crs(envs))
-
-    output[[i]] <- buff
-  }
-  return(output)
+    # Return the merged region in the grid CRS for bg_sampler().
+    sf::st_transform(sf::st_as_sf(out), crs)
+  })
 }

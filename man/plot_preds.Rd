@@ -2,42 +2,40 @@
 % Please edit documentation in R/plot_preds.R
 \name{plot_preds}
 \alias{plot_preds}
-\title{Plot model prediction outputs}
+\title{Plot prediction layers with an optional polygon overlay}
 \usage{
 plot_preds(
   preds,
-  poly,
+  poly = NULL,
   ncol = NULL,
   nrow = NULL,
   colors = c("#2b83ba", "#abdda4", "#ffffbf", "#fdae61", "#4f05d7"),
   high = 0.9,
   low = 0.1,
-  pred.names
+  pred.names = names(preds),
+  max_cells = 100000L
 )
 }
 \arguments{
-\item{preds}{RasterStack object of model prediction outputs}
+\item{preds}{A prediction SpatRaster.}
 
-\item{poly}{A polygon shapefile of area boundaries to overlay on top of the prediction rasters}
+\item{poly}{Optional sf or SpatVector polygons, or a legacy data frame with
+long, lat and group in the grid CRS.}
 
-\item{ncol}{(optional) the number of columns to use in the plotting pane}
+\item{ncol, nrow}{Optional facet dimensions.}
 
-\item{nrow}{(optional) the number of rows to use in the plotting pane}
+\item{colors}{Fill gradient.}
 
-\item{colors}{A color palette to use for plotting}
+\item{high, low}{Numeric labels for the suitability legend.}
 
-\item{high}{Numeric. A higher-end value of estimated suitability. 0.9 by default}
+\item{pred.names}{One panel label per prediction layer.}
 
-\item{low}{Numeric. A lower-end value of estimated suitability. 0.1 by default}
-
-\item{pred.names}{A vector of names to attach to model predictions for plotting}
+\item{max_cells}{Target maximum grid size per panel for display. Set Inf
+for full resolution. The original raster is never modified.}
 }
 \value{
-A ggplot2-style plot of model prediction outputs
+A ggplot object.
 }
 \description{
-Plot model prediction outputs
-}
-\examples{
-plot_current <- plot_preds(preds = preds, poly = poly, ncol = 2, nrow = 3, colors = c('#2b83ba', '#abdda4', '#ffffbf', '#fdae61', '#4f05d7'), high = 0.9, low = 0.1, pred.names = pred.names)
+Plot prediction layers with an optional polygon overlay
 }

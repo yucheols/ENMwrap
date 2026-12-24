@@ -2,23 +2,20 @@
 % Please edit documentation in R/box_data.R
 \name{box_data}
 \alias{box_data}
-\title{Miscellaneous tool to aid data visualization: format environmental data extracted from rasters to make boxplots in ggplot2}
+\title{Reshape environmental values for a box plot}
 \usage{
 box_data(sp.name, envs, pts)
 }
 \arguments{
-\item{sp.name}{Charcter. Input species name}
+\item{sp.name}{Species label.}
 
-\item{envs}{RasterStack of environmental layers}
+\item{envs}{Environmental SpatRaster.}
 
-\item{pts}{A data.frame of species occurrence points having two columns, in the order of "long" and "lat"}
+\item{pts}{Coordinates in the grid CRS.}
 }
 \value{
-A data.frame of formatted for use in ggplot2
+Long data frame with val, var and Species in layer and then point order.
 }
 \description{
-Miscellaneous tool to aid data visualization: format environmental data extracted from rasters to make boxplots in ggplot2
-}
-\examples{
-get.box.data <- box_data(sp.name = 'Karsenia koreana', envs = envs, pts = occs)
+Reshape environmental values for a box plot
 }

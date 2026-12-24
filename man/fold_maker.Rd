@@ -2,30 +2,30 @@
 % Please edit documentation in R/fold_maker.R
 \name{fold_maker}
 \alias{fold_maker}
-\title{Generate spatial blocks based on the estimated block size}
+\title{Assign spatial folds without changing point order}
 \usage{
-fold_maker(occs, bg.list, envs, k, block.size)
+fold_maker(occs, bg.list, envs, k, block.size, seed = 333L, iteration = 100L)
 }
 \arguments{
-\item{occs}{A data.frame of species occurrence points containing two columns, in the order of "long" and "lat"}
+\item{occs}{A common occurrence table or one per species.}
 
-\item{bg.list}{A list of background datasets, each dataset in data.frame format. The occurrence and background datasets must have matching column names}
+\item{bg.list}{Background tables. A single data frame can be shared across species.}
 
-\item{envs}{RasterStack of environmental variables}
+\item{envs}{Populated SpatRaster with the CRS of the point tables.}
 
-\item{k}{Integer. The number of spatial folds to generate}
+\item{k}{Number of spatial folds.}
 
-\item{block.size}{A list of block sizes output from the "block_size" function}
+\item{block.size}{One block width in metres or one per pair of tables.}
+
+\item{seed}{Random seed passed to blockCV.}
+
+\item{iteration}{Number of fold-balancing attempts.}
 }
 \value{
-A list with two slots: one for occurrence partitions, another for background partitions
+A list with occs.folds and bg.folds as its first two entries, followed
+by user.grp. Pass the whole result or its user.grp entry to \code{\link[=test_multibg]{test_multibg()}}
+or \code{\link[=test_multisp]{test_multisp()}} with partitions set to user.
 }
 \description{
-Generate spatial blocks based on the estimated block size
-}
-\examples{
-folds <- fold_maker(occs = occs, bg.list = list(bg1, bg2, bg3), envs = envs, k = 4, block.size = block.size)
-
-occs.folds <- folds[[1]]
-bg.folds <- folds[[2]]
+Assign spatial folds without changing point order
 }

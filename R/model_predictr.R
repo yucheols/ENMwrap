@@ -1,32 +1,62 @@
-#' Predict ecological niche models to multiple datasets
+#' Project one MaxEnt model across scenarios or multiple models on a single grid
 #'
-#' @param model A fitted ENM of the class MaxEnt. Can be extracted by accessing the "models" slot output from "test_multibg" or "test_multisp". If "method = multi2single", this object will be of the class "list"
-#' @param preds.list A list containing RasterStack objects of projection datasets. If "method = multi2single", input RasterStack object
-#' @param pred.names A vector of names corresponding to each dataset in "preds.list". Can be the name of a particular time period (e.g. LGM) or climate change scenario (e.g. SSP26)
-#' @param method Specify the type of model prediction. If "single2multi", conduct model predictions to multiple past/future environment from a single model. If "multi2single", make predictions to a single past/future dataset from multiple current models
-#' @returns RasterStack of ENM predictions
-#' @examples
-#' pred.singe2multi <- model_predictr(model = mx_model, preds.list = list(lgm, mh, current), preds.names = c('LGM', 'Mid-Holocene', 'Current'), method = 'single2multi')
-#' pred.multi2single <- model_predictr(model = mx_models_multi, preds.list = future.envs, preds.names = 'SSP585', method = 'multi2single')
+#' @param model A fitted predicts MaxEnt model or a list from [test_multisp()]
+#'   or [test_multibg()].
+#' @param preds.list For single2multi, a list of compatible scenario SpatRasters.
+#'   For multi2single, a single populated SpatRaster.
+#' @param pred.names One unique label per output map.
+#' @param method Either single2multi or multi2single.
+#' @param files Optional vector of new output file paths, one per map.
+#' @return A multilayer SpatRaster containing the projected maps.
+#' @export
+model_predictr <- function(model, preds.list, pred.names, method, files = NULL) {
+  # The list determines the output order. Vary the projection grid for one
+  # model, or vary the fitted model on one shared grid.
+  .ew_choice(method, c("single2multi", "multi2single"), "method")
+  one <- method == "single2multi"
+  batch <- if (one) preds.list else model
+  .ew_check(is.list(batch) && !is.data.frame(batch) && length(batch) > 0L,
+            if (one) "preds.list" else "model", " must be a non-empty list for ", method, ".")
+  n <- length(batch)
 
-model_predictr <- function(model, preds.list, pred.names, method) {
-  require(dismo)
-
-  output <- list()
-
-  if(method == 'single2multi') {
-    for (i in 1:length(preds.list)) {
-      make.pred <- predicts::predict(object = model, x = preds.list[[i]])
-      output[[i]] <- raster::raster(make.pred)
-    }
+  # Check every layer label and output path before writing any maps.
+  .ew_names(pred.names, n, "pred.names")
+  if (!is.null(files)) {
+    .ew_names(files, n, "files")
+    .ew_check(!any(file.exists(files)) && all(dir.exists(dirname(files))),
+              "Supply new filenames in existing directories. Existing files will not be overwritten.")
   }
-  else if(method == 'multi2single') {
-    for (i in 1:length(model)) {
-      make.pred <- predicts::predict(object = model[[i]], x = terra::rast(preds.list))
-      output[[i]] <- raster::raster(make.pred)
+
+  # Pair inputs by index so both methods can use the same prediction loop.
+  if (!one) .ew_env(preds.list, "preds.list")
+  models <- if (one) rep(list(model), n) else model
+  grids <- if (one) preds.list else rep(list(preds.list), n)
+
+  # Check the predictors used to fit each model. Scenario grids must also align
+  # so terra can stack the maps. Attach the output name to any error.
+  for (i in seq_len(n)) .ew_context(pred.names[i], {
+    m <- models[[i]]
+    .ew_check(inherits(m, "MaxEnt_model"), "Expected a fitted predicts MaxEnt_model.")
+    x <- grids[[i]]
+    if (one) .ew_env(x, "Projection data")
+    missing <- setdiff(colnames(methods::slot(m, "presence")), names(x))
+    .ew_check(!length(missing), "Missing predictor layer(s) ", paste(missing, collapse = ", "), ".")
+    if (one && i > 1L) {
+      .ew_check(terra::compareGeom(grids[[1L]], x, stopOnError = FALSE),
+                "Projection grids have different geometry or CRS. Align them explicitly or project separately.")
     }
-  }
-  output.pred <- raster::stack(output)
-  names(output.pred) = pred.names
-  return(output.pred)
+  })
+
+  # Check Java once before projecting the fitted models. Each prediction can go
+  # straight to its own file without another tuning run.
+  .ew_java()
+  layers <- lapply(seq_len(n), function(i) .ew_context(pred.names[i], {
+    predicts::predict(object = models[[i]], x = grids[[i]],
+                      filename = if (is.null(files)) "" else files[i])
+  }))
+
+  # Combine the maps in input order and carry their labels into later analyses.
+  out <- terra::rast(layers)
+  names(out) <- pred.names
+  out
 }

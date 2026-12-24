@@ -2,25 +2,27 @@
 % Please edit documentation in R/block_size.R
 \name{block_size}
 \alias{block_size}
-\title{Calculate the size of spatial blocks to use for data partitioning based on the estimation of spatial autocorrelation}
+\title{Estimate spatial block sizes from environmental autocorrelation}
 \usage{
-block_size(points, raster, num_sample, crs)
+block_size(points, raster, num_sample = 5000L, crs = NULL)
 }
 \arguments{
-\item{points}{A list of point datasets, each in a data.frame format with two columns in the order of "long" and "lat"}
+\item{points}{Coordinate tables in the grid CRS, typically background points.}
 
-\item{raster}{RasterStack of environmental data to use for calculation}
+\item{raster}{Continuous environmental SpatRaster.}
 
-\item{num_sample}{Integer. The number of sample points to use. See ?cv_spatial_autocor documentation of the blockCV package for details}
+\item{num_sample}{Maximum number of distinct complete cells sampled per set.}
 
-\item{crs}{A coordinate reference system (CRS). Use the 4 digit numbers of EPSG codes}
+\item{crs}{Optional CRS identifier for the coordinates. It must agree with the grid.}
 }
 \value{
-A list of numbers indicating the size of spatial blocks to use
+List of median fitted variogram ranges in metres for \code{\link[=fold_maker]{fold_maker()}}.
 }
 \description{
-Calculate the size of spatial blocks to use for data partitioning based on the estimation of spatial autocorrelation
+Estimate spatial block sizes from environmental autocorrelation
 }
-\examples{
-get.block.size <- block_size(points = list(bg1, bg2, bg3), raster = envs, num_sample = 5000, crs = 4326)
+\details{
+Uses the variogram approach of blockCV on environmental values at
+supplied cells. A constant presence indicator cannot estimate a useful
+range. Constant layers are skipped with a warning. Use set.seed for sampling.
 }

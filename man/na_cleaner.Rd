@@ -2,29 +2,24 @@
 % Please edit documentation in R/na_cleaner.R
 \name{na_cleaner}
 \alias{na_cleaner}
-\title{Coordinate data cleaner to remove points that fall within pixels with no data (NA cells)}
+\title{Remove incomplete locations before partitioning}
 \usage{
-na_cleaner(pts, envs, x, y)
+na_cleaner(pts, envs, x, y, drop = TRUE, verbose = FALSE)
 }
 \arguments{
-\item{pts}{A list of coordinate data}
+\item{pts}{A coordinate data frame or list of data frames.}
 
-\item{envs}{A RasterStack of envirnonmental variables from which to sample pixel values}
+\item{envs}{Environmental SpatRaster.}
 
-\item{x}{Character. Longitude column name (e.g. 'long')}
+\item{x, y}{Names of the x and y columns in the grid CRS.}
 
-\item{y}{Character. Latitude column name (e.g. 'lat')}
+\item{drop}{Return a data frame for a single set. Set FALSE to always get a list.}
+
+\item{verbose}{Report retained row counts.}
 }
 \value{
-If more than one coordinate dataset was input as a list, a list of cleaned coordinate dataset is returned.
-If one coordinate dataset is provided, a dataframe of cleaned dataset is returned.
+Clean coordinates in original row order with the requested column names.
 }
 \description{
-If you are using user-specified folds (e.g. folds generated through blockCV, etc.), points that fall within pixels with no data can create errors when tuning the models
-later on because the model tuning run will automatically drop these points but points sampled in the folds are not dropped. This creates a mismatch between the number of
-samples included in the folds and the actual number of points used to generate the models. This function cleans the coordinate data and removes the points that fall within
-NA pixels. The function returns cleaned coordinate data that can then be used to generate spatial CV folds.
-}
-\examples{
-clean.coords <- na_cleaner(pts = point.data, envs = envs, x = 'long', y = 'lat')
+Remove incomplete locations before partitioning
 }

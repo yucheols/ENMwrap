@@ -2,23 +2,22 @@
 % Please edit documentation in R/resp_data_pull.R
 \name{resp_data_pull}
 \alias{resp_data_pull}
-\title{Extract MaxEnt response curve data for further plot customization}
+\title{Extract partial responses from a fitted MaxEnt model}
 \usage{
-resp_data_pull(sp.name, model, names.var)
+resp_data_pull(sp.name, model, names.var, nsteps = 25L)
 }
 \arguments{
-\item{sp.name}{Character. The name of the taxon being used in niche modeling}
+\item{sp.name}{Species label.}
 
-\item{model}{A fitted ENM of the class MaxEnt. Can be extracted by accessing the "models" slot output from "test_multibg" or "test_multisp"}
+\item{model}{Single fitted MaxEnt model from the models element of a tuning result.}
 
-\item{names.var}{Character. Names of environmental variables used to generate the MaxEnt model}
+\item{names.var}{Predictor names, in the desired panel order.}
+
+\item{nsteps}{Resolution passed to predicts partialResponse.}
 }
 \value{
-A data.frame containing the response data that can be used to further customize the response curve plots
+Data frame with x, y, var and Species for \code{\link[=plot_response]{plot_response()}}.
 }
 \description{
-Extract MaxEnt response curve data for further plot customization
-}
-\examples{
-resp.data <- respDataPull(sp.name = 'Karsenia koreana', model = mx_model, var = c('bio1', 'bio12', 'slope'))
+Extract partial responses from a fitted MaxEnt model
 }

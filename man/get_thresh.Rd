@@ -2,32 +2,30 @@
 % Please edit documentation in R/get_thresh.R
 \name{get_thresh}
 \alias{get_thresh}
-\title{Get MaxEnt threshold values from a single prediction or multiple continuous ENM predictions}
+\title{Calculate observed MaxEnt thresholds at occurrence locations}
 \usage{
 get_thresh(preds, occs.list, type = "mtp")
 }
 \arguments{
-\item{preds}{RasterLayer (single prediction) or RasterStack (multiple predictions) object containing continuous ENM predictions}
+\item{preds}{A single or multilayer prediction SpatRaster.}
 
-\item{type}{The type of thresholding method to use. If "mtp" is used, calculate the minimum presence (= zero omission) threshold. If "p10" is used, calculate the 10 percent presence threshold.}
+\item{occs.list}{One common coordinate table, a list containing it, or
+one table per prediction layer. Thinned tables with species are accepted.}
 
-\item{occs}{A list containing two column data frames of species occurrence points. The length of this list should correspond to the number of layers contained in the "preds" object.
-For thresholding a single prediction for one species, input "occs.list = list(occs.sp1)". For thresholding multiple predictions for a single species, input "occs.list = list(occs.sp1, occs.sp1, occs.sp1, occs.sp1, occs.sp1, occs.sp1)".
-For multiple species, input "occs.list = list(occs.sp1, occs.sp2, occs.sp3, occs.sp4, occs.sp5, occs.sp6)"}
+\item{type}{Use mtp for minimum training presence, p10 for the original
+ENMwrap descending-rank convention. Missing values are omitted first.}
 }
 \value{
-A list containing the calculated threshold values
+A named list with one numeric threshold per layer.
 }
 \description{
-Get MaxEnt threshold values from a single prediction or multiple continuous ENM predictions
+Calculate observed MaxEnt thresholds at occurrence locations
 }
 \examples{
-# For a single prediction for one species
-thresh <- get_thresh(preds = pred, occs.list = list(occs), type = 'p10')
-
-# For multiple predictions for a single species
-thresh <- get_thresh(preds = preds, occs.list = list(occs.sp1, occs.sp1, occs.sp1, occs.sp1, occs.sp1, occs.sp1), type = 'p10')
-
-# For multiple predictions for multiple species
-thresh <- get_thresh(preds = preds, occs.list = list(occs.sp1, occs.sp2, occs.sp3, occs.sp4, occs.sp5, occs.sp6), type = 'p10')
+x <- terra::rast(nrows = 3, ncols = 4, xmin = 0, xmax = 4, ymin = 0, ymax = 3)
+terra::values(x) <- seq(0.05, 0.6, by = 0.05)
+pts <- as.data.frame(terra::xyFromCell(x, c(2, 5, 8, 11)))
+cutoffs <- get_thresh(x, pts, "mtp")
+presence <- bin_maker(x, cutoffs, inclusive = TRUE)
+calc_ranges(presence, method = "sum", numeric.only = TRUE)
 }

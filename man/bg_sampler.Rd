@@ -2,7 +2,7 @@
 % Please edit documentation in R/bg_sampler.R
 \name{bg_sampler}
 \alias{bg_sampler}
-\title{Sample background points for (multiple) species to calibrate ecological niche models}
+\title{Sample distinct valid background cells}
 \usage{
 bg_sampler(
   envs,
@@ -10,33 +10,32 @@ bg_sampler(
   occs_list = NULL,
   buffer_list = NULL,
   bias.grid = NULL,
-  excludep = T,
+  excludep = TRUE,
   method = "random"
 )
 }
 \arguments{
-\item{envs}{RasterLayer of environmetal variable from which to draw background points}
+\item{envs}{Environmental SpatRaster. Each selected cell must have values
+for all predictors.}
 
-\item{n}{Numerical value for the desired number of background points to sample}
+\item{n}{Number of cells per sample, without replacement.}
 
-\item{occs_list}{A list containing occurrence datasets. Each occurrence set needs to have two columns named "long" and "lat", and in that order. Required for the methods "random" and "buffer"}
+\item{occs_list}{One coordinate table per job or a single table.}
 
-\item{buffer_list}{A list of spatial buffers. Only needed when "method = 'buffer'"is used}
+\item{buffer_list}{Polygons from \code{\link[=buff_maker]{buff_maker()}} for the buffer method.}
 
-\item{bias.grid}{RasterLayer of bias grid to correct for spatial sampling bias. Only needed when "method = 'bias.grid'" is used}
+\item{bias.grid}{Single layer of nonnegative relative sampling weights.}
 
-\item{excludep}{Logical. Decides whether or not to exclude occurrence points from background sampling. Only used for "random" and "buffer" methods. By default, excludep = TRUE}
+\item{excludep}{Exclude occupied cells whenever occurrences are supplied.}
 
-\item{method}{Character. Method to use for background sampling. If "random" is used, the background points are sampled randomly from the provided raster layer.
-If "buffer" is used, the background points are sampled from within the boundary of provided buffer(s). If "bias.grid" is used, sample bias-corrected background points
-from the provided bias grid. The method is "random" by default}
+\item{method}{One of random, buffer and bias.grid. The first two account
+for latitude on geographic grids. Bias sampling uses the supplied weights.}
 }
 \value{
-A list containing sampled background points
+A list of two-column coordinate tables in occurrence order.
+Without occurrences, bias.grid returns one shared data frame named
+long and lat. Rename these columns to match custom coordinate names.
 }
 \description{
-Sample background points for (multiple) species to calibrate ecological niche models
-}
-\examples{
-bg <- bg_sampler(envs = envs, n = 10000, occs_list = occs_list, method = 'random')
+Sample distinct valid background cells
 }

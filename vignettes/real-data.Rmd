@@ -1,0 +1,202 @@
+---
+title: "From occurrence records to MaxEnt maps"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+    mathjax: null
+vignette: >
+  %\VignetteIndexEntry{From occurrence records to MaxEnt maps}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4,
+                      dpi = 120, out.width = "100%", message = FALSE)
+can_fit <- requireNamespace("ENMeval", quietly = TRUE) &&
+  requireNamespace("rJava", quietly = TRUE) &&
+  isTRUE(tryCatch(predicts::MaxEnt(silent = TRUE), error = function(e) FALSE))
+```
+
+How much does the choice of background affect a sloth model? Fit two species
+with one common background, then fit the sloth twice with two different
+samples. Use the same sloth validation folds in both comparisons.
+
+ENMwrap supplies every input. The data and plots in the first two sections
+work offline without Java. To run the model fits and projections, use
+ENMeval, rJava and a compatible Java runtime. If you installed ENMwrap with
+the project's isolated installer, those R packages are already included.
+
+## Load the example
+
+```{r load-data}
+library(ENMwrap)
+data(example_occs, example_envs, example_bg, example_folds,
+     package = "ENMwrap")
+
+taxa <- names(example_occs)
+vapply(example_occs, nrow, integer(1))
+vapply(example_bg, nrow, integer(1))
+names(example_envs)
+head(example_occs[[1]], 3)
+```
+
+The occurrence tables contain WGS84 longitude and latitude. We kept the first
+record per complete half-degree climate cell for the brown-throated sloth
+(*Bradypus variegatus*) and wild potato (*Solanum acaule*, including
+infraspecific records). Both background samples exclude cells occupied by
+either species. Samples A and B have no cells in common.
+
+The four layers describe annual mean temperature, annual temperature range,
+annual precipitation and precipitation in the driest quarter. Loading
+`example_envs` constructs a fresh `SpatRaster` from a file in the package.
+There is no need to reopen the original data sources.
+
+```{r climate-at-sites}
+head(terra::extract(example_envs, example_occs[[1]], ID = FALSE), 3)
+```
+
+## Inspect spatial validation folds
+
+The spatial example divides the study area into five-degree blocks. Each
+block belongs to one of three folds. Points in the same block have the same
+assignment across both species and both backgrounds. These blocks are a
+teaching example. Choose a block size and calibration region appropriate
+to your study before interpreting validation scores.
+
+```{r folds}
+folds <- example_folds
+vapply(folds$multisp$user.grp, function(g) {
+  tabulate(g$occs.grp, nbins = 3)
+}, integer(3))
+```
+
+```{r occurrence-map, fig.alt="Recorded sloth and wild potato sites colored by validation fold."}
+land <- as.data.frame(example_envs[[1]], xy = TRUE, na.rm = TRUE)
+sites <- do.call(rbind, folds$multisp$occs.folds)
+sites$taxon <- rep(taxa, vapply(example_occs, nrow, integer(1)))
+ggplot2::ggplot() +
+  ggplot2::geom_raster(data = land, ggplot2::aes(x, y), fill = "#e2e8e5") +
+  ggplot2::geom_point(data = sites,
+    ggplot2::aes(long, lat, colour = factor(fold_id)), size = 1.4) +
+  ggplot2::facet_wrap(~taxon, ncol = 2) +
+  ggplot2::scale_colour_manual(values = c("#04685d", "#b54c19", "#493b85")) +
+  ggplot2::coord_fixed() +
+  ggplot2::labs(x = "Longitude", y = "Latitude", colour = "Fold") +
+  ggplot2::theme_minimal(base_size = 11) +
+  ggplot2::theme(legend.position = "bottom", panel.grid = ggplot2::element_blank())
+```
+
+Pass the whole fold object to keep the row-order checks. If you filter,
+sort or replace points, rebuild the assignments with `fold_maker()`.
+It takes the block width in metres. The supplied folds require no blockCV
+installation.
+
+## Fit both species with one background
+
+Try linear features (L) and linear plus quadratic features (LQ) with two
+regularization multipliers. The `type2` rule keeps candidates within two AICc
+units of the best score, minimizes mean 10th-percentile omission, then
+maximizes mean validation AUC. A single background data frame is shared
+across species.
+
+```{r settings}
+tuning <- list(fc = c("L", "LQ"), rm = c(1, 2))
+fields <- c("fc", "rm", "auc.val.avg", "or.10p.avg", "delta.AICc")
+```
+
+```{r two-species, eval=can_fit}
+set.seed(12301)
+species_fit <- test_multisp(
+  taxon.list = taxa, occs.list = example_occs, envs = example_envs,
+  bg = example_bg$A, tune.args = tuning,
+  partitions = "user", user.grp = folds$multisp,
+  type = "type2", strategy = "full", numCores = 1, quiet = TRUE
+)
+species_fit$metrics[c("species", fields)]
+```
+
+## Compare two backgrounds for the sloth
+
+Use the same occurrence records, grid and candidate settings. Here
+`type1` ranks models by mean 10th-percentile omission, then AUC difference,
+then validation AUC. Both backgrounds use this same rule. Compare A with B
+within this run, since the previous fit used a different selection rule.
+
+```{r two-backgrounds, eval=can_fit}
+set.seed(12301)
+bg_fit <- test_multibg(
+  taxon.name = taxa[1], occs = example_occs[[1]], envs = example_envs,
+  bg.list = example_bg, tune.args = tuning,
+  partitions = "user", user.grp = folds$multibg,
+  type = "type1", strategy = "full", numCores = 1, quiet = TRUE
+)
+bg_fit$metrics[c("background", fields)]
+change <- abs(bg_fit$preds[[1]] - bg_fit$preds[[2]])
+terra::global(change, c("mean", "max"), na.rm = TRUE)
+```
+
+## Project the fitted models
+
+Read the wider extent from the packaged GeoTIFF. Its bands have the same
+names, units and resolution as the calibration layers. Project both models
+to this grid, then project the sloth model to the full grid and a version
+masked to tropical latitudes. Both inputs represent the same historical
+climate. The second map illustrates a change in spatial coverage.
+
+```{r projection-grid}
+wide <- terra::rast(system.file("extdata", "americas.tif",
+                                package = "ENMwrap", mustWork = TRUE))
+stopifnot(identical(names(wide), names(example_envs)))
+latitude <- terra::init(wide[[1]], "y")
+tropics <- terra::mask(wide, terra::ifel(abs(latitude) <= 23.5, 1, NA))
+```
+
+```{r predictions, eval=can_fit, fig.alt="MaxEnt suitability for sloth and wild potato projected onto the wider Americas grid."}
+projected <- model_predictr(species_fit$models, wide, taxa, "multi2single")
+sloth_maps <- model_predictr(species_fit$models[[1]], list(wide, tropics),
+                             c("Full", "Tropics"), "single2multi")
+stopifnot(terra::nlyr(projected) == 2L, terra::nlyr(sloth_maps) == 2L)
+plot_preds(projected, ncol = 2,
+           colors = c("#24284d", "#26618c", "#168d88", "#87ce69", "#ffe577"))
+```
+
+## Transfer a threshold
+
+Calculate one cutoff per species at its **calibration** locations. Apply
+those cutoffs to the wider projection and sum cell areas in square kilometres.
+This reports area above the chosen threshold under the fitted model. It is
+sensitive to the background, extent and threshold.
+
+```{r thresholds, eval=can_fit}
+cuts <- get_thresh(species_fit$preds, example_occs, type = "p10")
+binary <- bin_maker(projected, cuts)
+calc_ranges(binary, method = "sum", numeric.only = TRUE)
+```
+
+## Replay the original benchmark
+
+The software benchmark used balanced **random occurrence folds** with all
+background points shared across folds. To repeat its design, replace the
+`folds <- example_folds` line above with the following line and rerun the
+fitting and projection sections.
+
+```{r benchmark, eval=FALSE}
+folds <- example_folds$benchmark
+```
+
+With the benchmark versions of ENMeval (2.0.6) and MaxEnt (3.4.4), both
+species selected LQ with multiplier 1 using background A. In the
+two-background run, the sloth selected LQ for A and L for B, both with
+multiplier 1. Spatial validation can change the selected model and its scores.
+
+## Data credits
+
+The source records come from GBIF through the
+[ENMeval sloth dataset](https://jamiemkass.github.io/ENMeval/reference/bvariegatus.html)
+and the [predicts wild potato example](https://rspatial.org/sdm/2_sdm_occdata.html).
+The [climate layers](https://rspatial.org/sdm/4_sdm_envdata.html) come from
+WorldClim via predicts. The example preserves the benchmark's filtering and
+has not been curated for species-specific ecological inference.
+For preparation details and attribution, read
+`system.file("extdata", "SOURCES.md", package = "ENMwrap")`.

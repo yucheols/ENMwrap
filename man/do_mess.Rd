@@ -2,25 +2,23 @@
 % Please edit documentation in R/do_mess.R
 \name{do_mess}
 \alias{do_mess}
-\title{Conduct Multivariate Environmental Similiarity Surfaces (MESS) analysis across different projection scenarios}
+\title{Calculate environmental similarity for one or more projection scenarios}
 \usage{
 do_mess(proj.env, proj.names, ref.env, occs)
 }
 \arguments{
-\item{proj.env}{RasterStack object of the porjction data}
+\item{proj.env}{A scenario SpatRaster or list of scenario SpatRasters.}
 
-\item{proj.names}{A vector of layer names for the projection data}
+\item{proj.names}{One label per scenario.}
 
-\item{ref.env}{RasterStack object of reference (= calibration) data}
+\item{ref.env}{Calibration SpatRaster.}
 
-\item{occs}{A data.frame of species occurrence points containing two columns, with the "long" column followed by "lat" column}
+\item{occs}{Reference coordinates in the calibration grid CRS.}
 }
 \value{
-RasterStack of MESS layer for each projection scenario
+SpatRaster with one MESS layer per scenario. Negative cells indicate
+environmental extrapolation. Cells missing any predictor remain NA.
 }
 \description{
-Conduct Multivariate Environmental Similiarity Surfaces (MESS) analysis across different projection scenarios
-}
-\examples{
-get.mess <- do.mess(proj.env = proj.stack, proj.names = c('LGM', 'Current', '2050'), ref.env = ref.stack, occs = occs)
+Calculate environmental similarity for one or more projection scenarios
 }

@@ -1,2 +1,11 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^LICENSE$
+^tools/strict$
+^README\.md$
+^\.gitignore$
+^\.github$
+^MIGRATION\.md$
+^verification$
+^tools$
+^data-raw$

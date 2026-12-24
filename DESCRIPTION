@@ -1,14 +1,37 @@
 Package: ENMwrap
 Type: Package
-Title: Wrapper and other (hopefully) useful functions to generate Ecological Niche Models (ENMs)
-Version: 0.1.0
-Author: Yucheol Shin
-Maintainer: Yucheol Shin <brongersmai2@gmail.com>
-Description: Ecological niche modeling tool that wraps around existing functions from other ENM packages, 
-    along with some other useful and miscellaneous functions. Currently under development.
-License: What license is it under?
+Title: Wrappers for Ecological Niche Modelling
+Version: 0.1.0.9002
+Authors@R: person("Yucheol", "Shin", email = "brongersmai2@gmail.com", role = c("aut", "cre"))
+Description: Prepare occurrence and background samples, construct spatial
+    cross-validation folds, tune MaxEnt models across species or backgrounds,
+    and project and compare ecological niche maps. Spatial inputs and outputs
+    use 'terra'. Model tuning uses 'ENMeval' and the Java MaxEnt backend.
+    Includes two real species occurrence datasets, climate layers, paired
+    backgrounds and reproducible validation folds for a worked example.
+License: GPL-3
 Encoding: UTF-8
-LazyData: true
-RoxygenNote: 7.3.2
+BuildResaveData: no
+Depends: R (>= 4.2.0)
+Imports:
+    ggplot2 (>= 3.4.0),
+    MASS,
+    methods,
+    predicts (>= 0.2-2),
+    rlang,
+    sf (>= 1.0),
+    stats,
+    terra (>= 1.8-0)
+Suggests:
+    automap (>= 1.1-20),
+    blockCV (>= 4.0-1),
+    ENMeval (>= 2.0.5),
+    knitr,
+    rJava,
+    rmarkdown
 VignetteBuilder: knitr
-Suggests: knitr, rmarkdown
+SystemRequirements: Java for MaxEnt fitting and prediction
+URL: https://github.com/yucheols/ENMwrap
+BugReports: https://github.com/yucheols/ENMwrap/issues
+Config/roxygen2/version: 8.1.2
+Config/roxygen2/markdown: true

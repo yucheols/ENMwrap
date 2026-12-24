@@ -2,21 +2,22 @@
 % Please edit documentation in R/bin_maker.R
 \name{bin_maker}
 \alias{bin_maker}
-\title{Convert continuous ENM predictions into binary presence/absence maps}
+\title{Convert continuous predictions to binary presence maps}
 \usage{
-bin_maker(preds, th)
+bin_maker(preds, th, inclusive = FALSE)
 }
 \arguments{
-\item{preds}{RasterStack object containing continuous ENM predictions}
+\item{preds}{A prediction SpatRaster.}
 
-\item{th}{A list of numeric threshold values}
+\item{th}{Numeric thresholds or a list from \code{\link[=get_thresh]{get_thresh()}}. Supply one
+shared threshold or one per map. Matching names override order.}
+
+\item{inclusive}{If TRUE, cells at the threshold count as present. The
+default uses strict greater-than, preserving the original cutoff.}
 }
 \value{
-RasterStack of binary maps
+Binary SpatRaster retaining names, geometry and missing cells.
 }
 \description{
-Convert continuous ENM predictions into binary presence/absence maps
-}
-\examples{
-get.binary <- bin_maker(preds = enm.preds, th = list(0.1, 0.23, 0.43))
+Convert continuous predictions to binary presence maps
 }

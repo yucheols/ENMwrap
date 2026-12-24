@@ -2,23 +2,24 @@
 % Please edit documentation in R/get_bias_grid.R
 \name{get_bias_grid}
 \alias{get_bias_grid}
-\title{Generate a bias grid to use for spatial sampling bias correction}
+\title{Estimate a sampling bias surface on the environmental grid}
 \usage{
-get_bias_grid(targ.pts, envs, poly)
+get_bias_grid(targ.pts, envs, poly = NULL)
 }
 \arguments{
-\item{targ.pts}{A data.frame of target group occurrence points containing two columns, in the order of "long" and "lat"}
+\item{targ.pts}{Target-group coordinates in the grid CRS.}
 
-\item{envs}{RasterStack of environmental data}
+\item{envs}{A SpatRaster. The first layer supplies the grid geometry.}
 
-\item{poly}{SpatialPolygonsDataFrame object to mask the output bias grid}
+\item{poly}{Optional sf or SpatVector polygon limiting the surface.}
 }
 \value{
-RasterLayer of generated bias grid
+Single-layer SpatRaster of kernel density, for \code{\link[=bg_sampler]{bg_sampler()}}.
 }
 \description{
-Generate a bias grid to use for spatial sampling bias correction
+Estimate a sampling bias surface on the environmental grid
 }
-\examples{
-bias <- get_bias_grid(targ.pts = targ.pts, envs = envs, poly = poly)
+\details{
+Each occupied cell contributes once. The density bandwidth uses
+grid coordinate units. Use a suitable projected CRS for metric bandwidths.
 }

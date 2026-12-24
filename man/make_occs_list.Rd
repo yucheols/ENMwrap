@@ -2,22 +2,20 @@
 % Please edit documentation in R/make_occs_list.R
 \name{make_occs_list}
 \alias{make_occs_list}
-\title{Format occurrence dataframe into a list for occurrence thinning}
+\title{Split a species table into coordinate tables in the requested order}
 \usage{
 make_occs_list(occs_df, spp_list, long_col, lat_col)
 }
 \arguments{
-\item{occs_df}{Dataframe of occurrences merged across species}
+\item{occs_df}{Data frame with a species column and numeric coordinates.}
 
-\item{spp_list}{List of species names}
+\item{spp_list}{Species names to retain, in the desired order.}
 
-\item{long_col}{Character. Name of longitude column}
-
-\item{lat_col}{Character. Name of latitude column}
+\item{long_col, lat_col}{Names of the x and y columns.}
+}
+\value{
+Named list of two-column tables. Missing coordinates are left for \code{\link[=na_cleaner]{na_cleaner()}}.
 }
 \description{
-Format occurrence dataframe into a list for occurrence thinning
-}
-\examples{
-occs_list <- make_occs_list(occs_df = occs_df, spp_list = spp_list, long_col = 'long', latitude = 'lat')
+Split a species table into coordinate tables in the requested order
 }

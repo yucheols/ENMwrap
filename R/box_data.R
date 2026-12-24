@@ -1,23 +1,18 @@
-#' Miscellaneous tool to aid data visualization: format environmental data extracted from rasters to make boxplots in ggplot2
-#' @param sp.name Charcter. Input species name
-#' @param envs RasterStack of environmental layers
-#' @param pts A data.frame of species occurrence points having two columns, in the order of "long" and "lat"
-#' @returns A data.frame of formatted for use in ggplot2
-#' @examples
-#' get.box.data <- box_data(sp.name = 'Karsenia koreana', envs = envs, pts = occs)
-
+#' Reshape environmental values for a box plot
+#'
+#' @param sp.name Species label.
+#' @param envs Environmental SpatRaster.
+#' @param pts Coordinates in the grid CRS.
+#' @return Long data frame with val, var and Species in layer and then point order.
+#' @export
 box_data <- function(sp.name, envs, pts) {
-  require(dplyr)
+  .ew_names(sp.name, 1L, "sp.name")
+  .ew_env(envs, "envs")
+  .ew_check(!any(terra::is.factor(envs)), "Choose numeric layers for box plots.")
 
-  output <- list()
-
-  for (i in 1:length(names(envs))) {
-    val <- raster::extract(envs[[i]], pts) %>% as.data.frame()
-    val$var = names(envs)[i]
-    val$species = sp.name
-    colnames(val) = c('val', 'var', 'Species')
-    output[[i]] <- val
-  }
-  output <- dplyr::bind_rows(output)
-  return(output)
+  # Extract all predictors in one call. R flattens the table column by column,
+  # so repeat each predictor's name once per point to label the values.
+  values <- terra::extract(envs, .ew_coords(pts), ID = FALSE)
+  data.frame(val = unlist(values, use.names = FALSE), var = rep(names(values), each = nrow(values)),
+             Species = sp.name)
 }
