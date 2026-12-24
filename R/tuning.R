@@ -1,5 +1,13 @@
-# Select one row, then reuse its character key for all outputs. Do not use
-# factor codes as layer indices. Only metrics used by the chosen rule are required.
+# Internal ENMwrap helpers for test_multisp() and test_multibg().
+# Start at .ew_batch() below to follow a call from either wrapper. It prepares
+# one job per species or background, then calls .ew_fit() for each job.
+# model_predictr() can reuse the returned models without repeating tuning.
+
+# Choose one ENMeval row for .ew_fit(). Type 1 minimizes 10th-percentile
+# omission, then AUC difference. Type 2 first keeps delta AICc <= 2, then
+# minimizes omission. Both maximize validation AUC to break remaining ties.
+# Held-out tests use single scores instead of fold averages. Only the metrics
+# used by the rule must be finite. Exact ties warn and keep the first row.
 .ew_winner <- function(tab, type, testing = FALSE) {
   .ew_choice(type, c("type1", "type2"), "type")
   keys <- if (type == "type1") c("or.10p", "auc.diff", "auc.val") else c("or.10p", "auc.val")
@@ -28,14 +36,20 @@
                              as.character(tab$tune.args[first]), ".", call. = FALSE)
   tab[first, , drop = FALSE]
 }
+
+# Retrieve exactly one result by its tuning label (e.g. "fc.LQ_rm.1").
+# .ew_fit() uses the same label for the model, variable importance and, in
+# full mode, the map. Factor codes can select the wrong layer after reordering.
 .ew_pick <- function(x, key, label) {
   .ew_check(sum(names(x) == key, na.rm = TRUE) == 1L, "Expected one ", label,
             " with tuning key '", key, "'. Check ENMeval output names.")
   x[[key]]
 }
 
-# Extract once per distinct shared input in points mode. Fail on missing values
-# rather than silently changing row alignment with user-defined folds.
+# Check coordinates for .ew_batch(). In points mode, extract predictors once
+# for the shared occurrences in test_multibg() or a shared background in
+# test_multisp(). Reject incomplete rows to preserve alignment with fold IDs.
+# In full and selected modes, ENMeval extracts values from the grid itself.
 .ew_xy <- function(x, label, envs, extract) {
   x <- .ew_coords(x, label)
   .ew_check(!any(names(x) %in% c("pb", "grp", "cell", names(envs))),
@@ -47,6 +61,10 @@
             "Clean those rows before assigning folds.")
   cbind(x, z)
 }
+
+# Check one job's user-supplied fold IDs against its n occurrences and m
+# background points. All-zero background IDs share those points across folds.
+# .ew_batch() passes the validated vectors to .ew_fit() in input row order.
 .ew_groups <- function(g, n, m) {
   .ew_check(is.list(g) && all(c("occs.grp", "bg.grp") %in% names(g)),
             "Supply user.grp with occs.grp and bg.grp for each job.")
@@ -69,7 +87,10 @@
   g
 }
 
-# One ENMevaluate call per job. No full evaluation object escapes this function.
+# Run ENMevaluate() once for one species/background pair. .ew_winner() selects
+# the settings and .ew_pick() retrieves the matching results. In selected and
+# points modes, predict the winning model here after selection. Return only
+# its metrics, model, map and variable importance to .ew_batch().
 .ew_fit <- function(job, envs, tune.args, partitions, settings, type, strategy, cores, quiet) {
   points <- strategy == "points"
   e <- ENMeval::ENMevaluate(
@@ -105,6 +126,11 @@
   list(row = row, model = model, pred = pred, imp = imp)
 }
 
+# Shared entry point for both tuning wrappers. test_multisp() sets by_species
+# to TRUE and pairs each species with a shared or species-specific background.
+# test_multibg() sets it to FALSE and pairs one species with each background.
+# Validate every job before fitting. Combine results once in input order to
+# keep metrics, models, prediction layers and contributions aligned.
 .ew_batch <- function(taxa, occs, envs, bg, tune.args, partitions, settings, groups, type,
                       strategy, cores, testing, quiet, by_species) {
   .ew_choice(type, c("type1", "type2"), "type")
@@ -137,6 +163,8 @@
   .ew_check(is.null(settings) || is.list(settings), "partition.settings must be a list or NULL.")
   .ew_check((partitions == "testing") == !is.null(testing),
             "Supply occs.testing exactly when partitions = 'testing'.")
+  # A complete fold_maker() result also carries the original coordinates.
+  # Keep them for the row-order check that bare user.grp vectors cannot support.
   folds <- if (inherits(groups, "enm_folds")) groups
   if (!is.null(folds)) groups <- folds$user.grp
   .ew_check((partitions == "user") == !is.null(groups),
@@ -203,6 +231,7 @@
   }))
   .ew_check(requireNamespace("ENMeval", quietly = TRUE), "Cannot load ENMeval. Install ENMeval with its required packages before tuning.")
   .ew_java()
+  # Jobs run in sequence. numCores controls work within each ENMeval call.
   result <- lapply(seq_len(n), function(i) {
     if (!quiet) message("[", i, "/", n, "] ", labels[i])
     .ew_context(labels[i], .ew_fit(jobs[[i]], envs, tune.args, partitions, settings,
