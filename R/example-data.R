@@ -1,3 +1,7 @@
+# The NULL below anchors a shared help topic for four datasets. The tables are
+# built in data-raw/prepare-examples.R. When data() loads example_envs,
+# data/example_envs.R opens the packaged climate file in the current session.
+
 #' Real occurrence records, climate surfaces and validation folds
 #'
 #' Use [utils::data()] to load these four objects in a new session. Loading

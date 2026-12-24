@@ -2,6 +2,8 @@
 # Keep the n smallest exponential race times across successive row blocks.
 # This samples without replacement, using at most one block plus n candidates.
 .ew_weighted_cells <- function(x, n, excluded, bias) {
+  # Read roughly 250,000 cells at a time, always taking whole rows.
+  # Close the raster even if validation fails partway through.
   rows <- max(1L, floor(250000 / ncol(x)))
   cells <- keys <- numeric()
   area <- !bias && terra::is.lonlat(x)
@@ -12,14 +14,23 @@
     v <- terra::readValues(x, row = start, nrows = nr, mat = FALSE)
     if (bias) .ew_check(!any(v < 0 | is.infinite(v), na.rm = TRUE),
                         "Bias weights must be finite and nonnegative, or NA.")
+
+    # The mask uses positive values for eligible cells. Convert block positions
+    # to grid cell numbers before checking occurrence exclusions.
     valid <- which(!is.na(v) & v > 0)
     offset <- (start - 1) * ncol(x)
     if (length(excluded)) valid <- valid[!((valid + offset) %in% excluded)]
     if (!length(valid)) next
+
+    # Use the supplied bias directly. For an unweighted geographic grid,
+    # approximate relative cell area with the cosine of latitude.
     weight <- if (bias) v[valid] else if (area) {
       lat <- terra::yFromRow(x, start + (valid - 1) %/% ncol(x))
       abs(cos(lat * pi / 180))
     } else 1
+
+    # Larger weights favour smaller scores. Working in logs avoids dividing by
+    # tiny weights. Keep the n smallest scores across all blocks read so far.
     score <- log(stats::rexp(length(valid))) - log(weight)
     keys <- c(keys, score)
     cells <- c(cells, offset + valid)
@@ -35,6 +46,9 @@
 .ew_draw <- function(grid, n, excluded = numeric(), bias = FALSE) {
   excluded <- unique(excluded[!is.na(excluded)])
   .ew_check(n <= terra::ncell(grid), "Requested more background points than cells in the grid.")
+
+  # Allow one extra draw per excluded cell so removing presences can still
+  # leave n distinct background cells.
   if (!bias && n + length(excluded) < terra::ncell(grid)) {
     # Most grids are dense. Try a small random sample before a full scan.
     draw <- terra::spatSample(grid, size = n + length(excluded), na.rm = TRUE,
@@ -43,10 +57,14 @@
     ids <- ids[!is.na(ids) & !ids %in% excluded]
     if (length(ids) >= n) return(ids[seq_len(n)])
   }
+
+  # Scan all cells for weighted draws or if the first draw fell short.
   .ew_weighted_cells(grid, n, excluded, bias)
 }
 
 .ew_mask <- function(x) {
+  # Mark a cell with 1 only where every predictor is available. NA cells drop
+  # out of background sampling, unit checks and MESS maps.
   if (terra::nlyr(x) == 1L) return(terra::ifel(is.na(x), NA, 1))
   terra::ifel(terra::app(is.na(x), "sum") == 0, 1, NA)
 }
@@ -72,10 +90,16 @@ bg_sampler <- function(envs, n, occs_list = NULL, buffer_list = NULL,
   n <- .ew_count(n, "n")
   .ew_flag(excludep, "excludep")
   .ew_choice(method, c("random", "buffer", "bias.grid"), "method")
+
+  # A bias grid alone produces one shared table. Otherwise each occurrence set
+  # gets its own background sample.
   bias <- method == "bias.grid"
   shared <- bias && is.null(occs_list)
   if (!shared) .ew_check(!is.null(occs_list), "Supply occs_list for random or buffer sampling.")
   sets <- if (shared) list(NULL) else .ew_list(occs_list, "occs_list")
+
+  # Buffers pair with sets by position. A shared bias layer must line up cell
+  # for cell with the predictors.
   if (method == "buffer") {
     .ew_check(is.list(buffer_list) && !is.data.frame(buffer_list) &&
                 length(buffer_list) == length(sets), "Supply one buffer in buffer_list per occurrence table.")
@@ -85,8 +109,13 @@ bg_sampler <- function(envs, n, occs_list = NULL, buffer_list = NULL,
     .ew_check(terra::nlyr(bias.grid) == 1L, "bias.grid must have exactly one layer.")
     .ew_same_grid(envs, bias.grid, "envs and bias.grid")
   }
+
+  # Compute coverage once and restrict any sampling weights to that area.
   mask <- .ew_mask(envs)
   if (bias) mask <- terra::mask(bias.grid, mask)
+
+  # Apply exclusions and buffer boundaries separately for each set so the next
+  # sample starts from the same coverage mask.
   out <- .ew_each(sets, "background", function(d, i) {
     xy <- if (!shared) .ew_coords(d)
     excluded <- if (!shared && excludep) terra::cellFromXY(mask, as.matrix(xy))
@@ -95,6 +124,8 @@ bg_sampler <- function(envs, n, occs_list = NULL, buffer_list = NULL,
       polygon <- terra::vect(.ew_polygon(buffer_list[[i]], envs))
       grid <- terra::mask(mask, polygon, touches = FALSE)
     }
+
+    # Return cell centres with coordinate names that match the occurrences.
     cells <- .ew_draw(grid, n, excluded, bias)
     pts <- as.data.frame(terra::xyFromCell(grid, cells))
     names(pts) <- if (shared) c("long", "lat") else names(xy)

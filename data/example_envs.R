@@ -7,5 +7,8 @@ example_envs <- local({
   if (!file.exists(path)) {
     path <- system.file("extdata", "americas.tif", package = "ENMwrap", mustWork = TRUE)
   }
+
+  # Match the crop used to build the occurrence and background tables. The full
+  # GeoTIFF stays available for projection.
   terra::crop(terra::rast(path), terra::ext(-95, -34, -40, 19))
 })

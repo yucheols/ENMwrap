@@ -30,6 +30,9 @@
 test_multibg <- function(taxon.name, occs, envs, bg.list, tune.args, partitions,
                          partition.settings = NULL, user.grp = NULL, type,
                          strategy = "full", numCores = 1L, occs.testing = NULL, quiet = FALSE) {
+  # Each entry in bg.list defines one run for the focal species. In tuning.R,
+  # .ew_batch() reuses the occurrence table, calls .ew_fit() for each
+  # background and labels the results in list order.
   .ew_batch(taxon.name, occs, envs, bg.list, tune.args, partitions, partition.settings,
             user.grp, type, strategy, numCores, occs.testing, quiet, by_species = FALSE)
 }

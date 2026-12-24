@@ -3,6 +3,8 @@
 # It does not install packages, change an existing library or access the network.
 # Use a separate project library. See the README for installation and limitations.
 prepare_ENMeval <- function(archive, dest) {
+  # The replacements below depend on the exact upstream source. Check the
+  # archive before extracting it into a fresh directory.
   if (!file.exists(archive) ||
       !identical(unname(tools::md5sum(archive)), "87d4126ca18eb6f8b7c8d26bf0814231")) {
     stop("Expected the unmodified ENMeval_2.0.6.tar.gz from CRAN. Check the file and version.",
@@ -13,6 +15,9 @@ prepare_ENMeval <- function(archive, dest) {
   }
   utils::untar(archive, exdir = dest)
   root <- file.path(dest, "ENMeval")
+
+  # Require a single matching line for each edit so unexpected source changes
+  # stop the preparation.
   edit <- function(file, before, after) {
     path <- file.path(root, file)
     lines <- readLines(path, encoding = "UTF-8", warn = FALSE)
@@ -21,9 +26,15 @@ prepare_ENMeval <- function(archive, dest) {
     lines[pos] <- after
     writeLines(lines, path, sep = "\n", useBytes = TRUE)
   }
+
+  # Give the local build its own version and move rangeModelMetadata from
+  # Imports to Suggests.
   edit("DESCRIPTION", "Version: 2.0.6", "Version: 2.0.6.9001")
   edit("DESCRIPTION", "glmnet, rangeModelMetadata, rlang", "        glmnet, rlang")
   edit("DESCRIPTION", "geodata, usdm", "        geodata, usdm, rangeModelMetadata")
+
+  # Use the original template when available. Otherwise report the omission and
+  # return an empty metadata list.
   edit("R/rmm.R", "rmm <- rangeModelMetadata::rmmTemplate()",
        paste(c('    if (!requireNamespace("rangeModelMetadata", quietly = TRUE)) {',
                '      message("Skipping the metadata template because rangeModelMetadata is unavailable.")',

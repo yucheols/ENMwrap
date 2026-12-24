@@ -1,3 +1,6 @@
+# This roxygen2 block documents the package and imports rlang's .data
+# pronoun for column references in the plotting functions.
+
 #' Tools for ecological niche modelling with terra
 #'
 #' Prepare occurrence and background tables, construct folds, fit MaxEnt
@@ -8,5 +11,6 @@
 "_PACKAGE"
 
 .onAttach <- function(libname, pkgname) {
+  # Show the citation reminder when library() attaches ENMwrap.
   packageStartupMessage("ENMwrap uses terra grids. Please cite the modelling packages you use.")
 }

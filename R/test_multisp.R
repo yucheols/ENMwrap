@@ -30,6 +30,9 @@
 test_multisp <- function(taxon.list, occs.list, envs, bg, tune.args, partitions,
                          partition.settings = NULL, user.grp = NULL, type,
                          strategy = "full", numCores = 1L, occs.testing = NULL, quiet = FALSE) {
+  # Pair each taxon with its occurrence table by position. In tuning.R,
+  # .ew_batch() shares a single background table or pairs a list by position,
+  # then calls .ew_fit() once per species.
   .ew_batch(taxon.list, occs.list, envs, bg, tune.args, partitions, partition.settings,
             user.grp, type, strategy, numCores, occs.testing, quiet, by_species = TRUE)
 }

@@ -5,6 +5,9 @@ e <- new.env(parent = baseenv())
 expected <- c("example_occs", "example_envs", "example_bg", "example_folds")
 utils::data(list = expected, package = "ENMwrap", envir = e)
 stopifnot(all(expected %in% ls(e)))
+
+# Check species order, sample counts and the calibration grid against the data
+# preparation script.
 o <- e$example_occs
 b <- e$example_bg
 g <- e$example_envs
@@ -23,6 +26,9 @@ for (grid in list(g, wide)) {
   z <- terra::extract(grid, o[[1]], ID = FALSE)
   stopifnot(is.double(as.matrix(z)))
 }
+
+# Within each table, every point must fall on a complete cell and no two
+# points may share a cell.
 cells <- function(d) {
   stopifnot(identical(names(d), c("long", "lat")),
             all(complete.cases(terra::extract(g, d, ID = FALSE))))
@@ -44,6 +50,8 @@ for (scheme in list(f, f$benchmark)) {
     part <- scheme[[job]]
     stopifnot(inherits(part, "enm_folds"), length(part$user.grp) == 2L)
     for (i in 1:2) {
+      # Reconstruct the inputs that each wrapper should see, then compare both
+      # the original row order and the derived fold vectors.
       sites <- o[[if (job == "multisp") i else 1L]]
       bg <- b[[if (job == "multibg") i else 1L]]
       ids <- part$user.grp[[i]]
@@ -54,10 +62,17 @@ for (scheme in list(f, f$benchmark)) {
                 setequal(ids$occs.grp, 1:3))
     }
   }
+
+  # The first job is common to both designs. Changing species should keep
+  # background folds fixed, and changing backgrounds should keep occurrence
+  # folds fixed.
   stopifnot(identical(scheme$multisp$user.grp[[1]], scheme$multibg$user.grp[[1]]),
             identical(scheme$multisp$user.grp[[1]]$bg.grp, scheme$multisp$user.grp[[2]]$bg.grp),
             identical(scheme$multibg$user.grp[[1]]$occs.grp, scheme$multibg$user.grp[[2]]$occs.grp))
 }
+
+# The timing benchmark uses balanced random occurrence folds and shares the
+# background across folds with group zero.
 stopifnot(all(f$benchmark$multibg$user.grp[[2]]$bg.grp == 0),
           identical(as.integer(table(f$benchmark$multisp$user.grp[[1]]$occs.grp)), c(33L,32L,32L)),
           identical(as.integer(table(f$benchmark$multisp$user.grp[[2]]$occs.grp)), c(43L,43L,42L)))

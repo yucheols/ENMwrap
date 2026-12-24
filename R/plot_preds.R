@@ -20,16 +20,25 @@ plot_preds <- function(preds, poly = NULL, ncol = NULL, nrow = NULL,
   .ew_check(is.numeric(low) && length(low) == 1L && is.finite(low) && is.numeric(high) &&
               length(high) == 1L && is.finite(high) && low < high, "low and high must be finite with low < high.")
   .ew_check(is.character(colors) && length(colors) >= 2L, "Supply at least two colors.")
+
+  # Sample large grids regularly for display only. The original maps remain
+  # available at full resolution for numerical summaries.
   grid <- preds
   if (terra::ncell(preds) > max_cells) {
     grid <- terra::spatSample(preds, size = max_cells, method = "regular", as.raster = TRUE)
   }
+
+  # Lay out one row per cell and layer. Repeat the same coordinates for each
+  # column of values and use factor levels to keep the panel order.
   n <- terra::ncell(grid)
   xy <- terra::xyFromCell(grid, seq_len(n))
   tab <- data.frame(x = rep(xy[,1], times = length(pred.names)),
                     y = rep(xy[,2], times = length(pred.names)),
                     value = as.vector(terra::values(grid, mat = TRUE)),
                     variable = factor(rep(pred.names, each = n), levels = pred.names))
+
+  # Share one colour scale across panels. Low and high mark legend breaks
+  # without clipping the suitability values.
   lonlat <- terra::is.lonlat(preds)
   p <- ggplot2::ggplot(tab, ggplot2::aes(x = .data$x, y = .data$y)) +
     ggplot2::geom_raster(ggplot2::aes(fill = .data$value)) +
@@ -40,6 +49,9 @@ plot_preds <- function(preds, poly = NULL, ncol = NULL, nrow = NULL,
     ggplot2::theme_bw() +
     ggplot2::theme(strip.text = ggplot2::element_text(face = "italic"),
                    panel.grid = ggplot2::element_blank())
+
+  # Transform spatial boundaries to the grid CRS and keep the map extent fixed
+  # even when the polygons extend beyond it.
   if (!is.null(poly) && (inherits(poly, "sf") || inherits(poly, "sfc") || inherits(poly, "SpatVector"))) {
     polygons <- .ew_polygon(poly, preds)
     return(p + ggplot2::geom_sf(data = polygons, inherit.aes = FALSE, colour = "black",
@@ -48,6 +60,9 @@ plot_preds <- function(preds, poly = NULL, ncol = NULL, nrow = NULL,
                                xlim = c(terra::xmin(preds), terra::xmax(preds)),
                                ylim = c(terra::ymin(preds), terra::ymax(preds))))
   }
+
+  # Plain coordinate tables have no CRS. Their vertices must already use the
+  # grid coordinates, with group identifying each polygon.
   if (!is.null(poly)) {
     .ew_check(is.data.frame(poly) && all(c("long", "lat", "group") %in% names(poly)),
               "Use sf or SpatVector polygons or a long, lat, group data frame.")
